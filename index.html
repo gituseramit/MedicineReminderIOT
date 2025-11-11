@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Medicine Reminder</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: Arial, sans-serif; 
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            min-height: 100vh; 
+            padding: 20px;
+            color: white;
+        }
+        .container { max-width: 800px; margin: 0 auto; }
+        .header { text-align: center; margin-bottom: 30px; }
+        .header h1 { font-size: 2.5rem; margin-bottom: 10px; }
+        .card { 
+            background: rgba(255,255,255,0.1); 
+            padding: 20px; 
+            border-radius: 10px; 
+            margin-bottom: 20px;
+            backdrop-filter: blur(10px);
+        }
+        .section { margin-bottom: 30px; }
+        .section h2 { margin-bottom: 15px; border-bottom: 1px solid rgba(255,255,255,0.3); padding-bottom: 5px; }
+        .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; margin-bottom: 20px; }
+        .stat-item { text-align: center; padding: 15px; background: rgba(255,255,255,0.1); border-radius: 8px; }
+        .stat-value { font-size: 1.8rem; font-weight: bold; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input, button { 
+            width: 100%; 
+            padding: 10px; 
+            border: none; 
+            border-radius: 5px; 
+            margin-bottom: 10px;
+        }
+        input { background: rgba(255,255,255,0.9); }
+        button { 
+            background: #4CAF50; 
+            color: white; 
+            font-weight: bold; 
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        button:hover { background: #45a049; }
+        button.secondary { background: #ff6b6b; }
+        button.secondary:hover { background: #ff5252; }
+        .status { 
+            padding: 10px; 
+            border-radius: 5px; 
+            text-align: center;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        .status.active { background: #4CAF50; }
+        .status.inactive { background: #ff6b6b; }
+        .logs { max-height: 200px; overflow-y: auto; background: rgba(0,0,0,0.2); padding: 10px; border-radius: 5px; }
+        .log-item { padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .connection { 
+            position: fixed; 
+            top: 10px; 
+            right: 10px; 
+            padding: 5px 10px; 
+            border-radius: 15px; 
+            font-size: 0.8rem;
+        }
+        .connected { background: #4CAF50; }
+        .disconnected { background: #ff6b6b; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Connection Status -->
+        <div class="connection" id="connectionStatus">Connecting...</div>
+
+        <!-- Header -->
+        <div class="header">
+            <h1>💊 Medicine Reminder</h1>
+            <p>Smart medication scheduling system</p>
+        </div>
+
+        <!-- Dashboard -->
+        <div class="section">
+            <h2>Dashboard</h2>
+            <div class="stats">
+                <div class="stat-item">
+                    <div class="stat-value" id="nextReminder">--:--</div>
+                    <div>Next Reminder</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="buzzerTime">--s</div>
+                    <div>Buzzer Duration</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="lastTaken">--:--</div>
+                    <div>Last Taken</div>
+                </div>
+            </div>
+            
+            <div class="card">
+                <div class="status inactive" id="reminderStatus">Reminder: INACTIVE</div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <button id="triggerReminder">🔔 Trigger Reminder</button>
+                    <button class="secondary" id="stopReminder">🛑 Stop Reminder</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Scheduler -->
+        <div class="section">
+            <h2>Schedule Settings</h2>
+            <div class="card">
+                <div class="form-group">
+                    <label>Medicine Time</label>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
+                        <input type="number" id="medHour" placeholder="Hour" min="0" max="23" value="15">
+                        <input type="number" id="medMinute" placeholder="Minute" min="0" max="59" value="19">
+                        <input type="number" id="medSecond" placeholder="Second" min="0" max="59" value="31">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Buzzer Duration (seconds)</label>
+                    <input type="number" id="buzzerDuration" min="5" max="300" value="20">
+                </div>
+                <button id="saveSchedule">💾 Save Schedule</button>
+            </div>
+        </div>
+
+        <!-- Activity Logs -->
+        <div class="section">
+            <h2>Activity Logs</h2>
+            <div class="card">
+                <div class="logs" id="logsList">
+                    <div class="log-item">No activities yet</div>
+                </div>
+                <button class="secondary" id="clearLogs" style="margin-top: 10px;">🗑️ Clear Logs</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyAYg7932gn1fb95uv4vOeYljgAPbzzqZzc",
+            authDomain: "medicinereminder-ee3ab.firebaseapp.com",
+            databaseURL: "https://medicinereminder-ee3ab-default-rtdb.firebaseio.com",
+            projectId: "medicinereminder-ee3ab",
+            storageBucket: "medicinereminder-ee3ab.firebasestorage.app",
+            messagingSenderId: "323232864493",
+            appId: "1:323232864493:web:ef8152d45a39de29ee94e4"
+        };
+        firebase.initializeApp(firebaseConfig);
+    </script>
+    <script src="script.js"></script>
+</body>
+</html>
